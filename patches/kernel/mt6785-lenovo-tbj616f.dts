@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: (GPL-2.0 OR MIT)
+/*
+ * Lenovo Tab P11 Plus / 联想天骄平板 (TB-J616F)
+ * SoC: MediaTek MT6785 (Helio G90T)
+ *
+ * 目标内核树: https://gitlab.postmarketos.org/mt6785-mainline/linux  (branch 6.16 / 7.1)
+ * 放置路径:   arch/arm64/boot/dts/mediatek/mt6785-lenovo-tbj616f.dts
+ * Makefile:   dtb-$(CONFIG_ARCH_MEDIATEK) += mt6785-lenovo-tbj616f.dtb
+ *
+ * 说明:
+ *  - 标 [stage1] 的节点用于"先点亮串口/USB"，风险最低。
+ *  - 标 [display] 的节点来自 Android dtbo 实测值；面板直接复用 mainline 的
+ *    lenovo,j606f-boe-nt36523w 驱动，无需打补丁。
+ *  - 标 [TODO] 的节点暂时不要启用，等驱动就绪。
+ */
+
+/dts-v1/;
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+
+#include "mt6785.dtsi"
+#include "mt6359.dtsi"
+
+/ {
+	model = "Lenovo Tab P11 Plus (TB-J616F)";
+	compatible = "lenovo,tbj616f", "mediatek,mt6785";
+	chassis-type = "tablet";
+
+	chosen {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		/*
+		 * uniLoader 会把这份 DTB 直接交给内核，boot.img 的 cmdline
+		 * 不会传进来，所以 console 必须写在这里。
+		 * ttyGS0 = initramfs 里创建的 USB ACM 串口。
+		 */
+		bootargs = "console=tty0 console=ttyGS0,115200 loglevel=7";
+	};
+
+	/* LK 需要这两个空节点，否则可能不传内存节点/启动 SCP 时挂住 */
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+	};
+
+	scp {
+		compatible = "mediatek,scp";
+	};
+
+	/*
+	 * [display] 面板偏压/背光使能。
+	 * Android DT 实测: ENP=GPIO72, ENN=GPIO202, BL_EN=GPIO73。
+	 * 极性若与实际相反，屏会不亮但不会损坏，改成 GPIO_ACTIVE_LOW 即可。
+	 */
+	panel_bias_enp: regulator-panel-bias-enp {
+		compatible = "regulator-fixed";
+		regulator-name = "panel-bias-enp";
+		gpios = <&pio 72 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-always-on;
+	};
+
+	panel_bias_enn: regulator-panel-bias-enn {
+		compatible = "regulator-fixed";
+		regulator-name = "panel-bias-enn";
+		gpios = <&pio 202 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-always-on;
+	};
+
+	panel_bl_en: regulator-panel-bl-en {
+		compatible = "regulator-fixed";
+		regulator-name = "panel-bl-en";
+		gpios = <&pio 73 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-always-on;
+	};
+};
+
+/* ---------------- [stage1] 存储 ---------------- */
+
+&ufshci {
+	mediatek,ufs-disable-mcq;
+	mediatek,ufs-support-va09;
+
+	va09-supply = <&mt6359_va09_ldo_reg>;
+	vcc-supply = <&mt6359_vemc_ldo_reg>;
+	vccq2-supply = <&mt6359_vufs_ldo_reg>;
+
+	status = "okay";
+};
+
+&ufsphy {
+	status = "okay";
+};
+
+/* ---------------- [stage1] USB ---------------- */
+
+/*
+ * 本机没有 MT6360，Type-C 角色切换由 SGM41510 + 外部逻辑完成。
+ * 第一阶段固定为 peripheral（USB 网卡/adb/串口），便于抓日志。
+ * 需要 U 盘/键盘时把 dr_mode 改成 "otg" 并补一个 usb-role-switch。
+ */
+&ssusb {
+	dr_mode = "peripheral";
+	maximum-speed = "high-speed";
+	vusb33-supply = <&mt6359_vusb_ldo_reg>;
+	status = "okay";
+};
+
+&xhci {
+	vusb33-supply = <&mt6359_vusb_ldo_reg>;
+	status = "okay";
+};
+
+/* ---------------- [stage1] 电源键 ---------------- */
+
+&pmic {
+	interrupts-extended = <&pio 193 IRQ_TYPE_LEVEL_HIGH>;
+
+	keys {
+		compatible = "mediatek,mt6359-keys";
+
+		power {
+			linux,keycodes = <KEY_POWER>;
+			wakeup-source;
+		};
+	};
+};
+
+/* ---------------- [display] MIPI-DSI 面板 ---------------- */
+
+&mipi_tx0 {
+	status = "okay";
+};
+
+&dsi0 {
+	status = "okay";
+
+	panel: panel@0 {
+		/*
+		 * 官方 DT 里是 hx,hx83102p / nt,nt36523w 两颗 DDIC 二选一。
+		 * mainline 的 panel-novatek-nt36523.c 已内置
+		 * "lenovo,j606f-boe-nt36523w"（1200x2000@60，4 lane，DCS 背光），
+		 * 与本机参数完全一致，所以先用它，**无需打任何补丁**。
+		 * 若点不亮，用 dmesg 里的 panel/dsi 报错确认实际 DDIC；
+		 * 需要板级 init 序列时再参考 kernel/patches/ 里的示例加 compatible。
+		 */
+		compatible = "lenovo,j606f-boe-nt36523w";
+		reg = <0>;
+
+		reset-gpios = <&pio 44 GPIO_ACTIVE_LOW>;
+		vddio-supply = <&mt6359_vio18_ldo_reg>;
+
+		pinctrl-names = "default";
+		pinctrl-0 = <&panel_pins>;
+
+		port {
+			panel_in: endpoint {
+				remote-endpoint = <&dsi0_out>;
+			};
+		};
+	};
+};
+
+&dsi0_in {
+	remote-endpoint = <&dither0_out>;
+};
+
+&dsi0_out {
+	remote-endpoint = <&panel_in>;
+};
+
+&dither0_out {
+	remote-endpoint = <&dsi0_in>;
+};
+
+/* ---------------- [TODO] 触摸（TDDI over SPI0） ----------------
+ * 硬件: spi0 CS0, IRQ=GPIO1, RST=GPIO2, SPI mode3, 9.6MHz。
+ * mainline 没有 NT36523/HX83102 的 SPI 触摸驱动，先保持 disabled，
+ * 否则 spi0 上的 unknown device 只会打印一堆 probe 失败。
+ *
+ * &spi0 {
+ *	status = "okay";
+ *	touchscreen@0 {
+ *		compatible = "novatek,nt36523-ts";
+ *		reg = <0>;
+ *		spi-max-frequency = <9600000>;
+ *		spi-cpha;
+ *		spi-cpol;
+ *		interrupts-extended = <&pio 1 IRQ_TYPE_EDGE_FALLING>;
+ *		reset-gpios = <&pio 2 GPIO_ACTIVE_HIGH>;
+ *	};
+ * };
+ */
+
+/* ---------------- [TODO] 充电/电量计 ----------------
+ * SGM41510 没有 mainline 驱动；BQ27541 有 (CONFIG_BATTERY_BQ27XXX_I2C)。
+ * 注意 i2c3/i2c5 的 pinmux 需要按本机 pinctrl 补齐后再启用。
+ *
+ * &i2c3 {
+ *	status = "okay";
+ *	clock-frequency = <400000>;
+ *	fuel-gauge@55 {
+ *		compatible = "ti,bq27541";
+ *		reg = <0x55>;
+ *	};
+ * };
+ *
+ * &i2c5 {
+ *	status = "okay";
+ *	clock-frequency = <400000>;
+ *	charger@6b {
+ *		compatible = "sgm,sgm41510";
+ *		reg = <0x6b>;
+ *		interrupts-extended = <&pio 126 IRQ_TYPE_EDGE_FALLING>;
+ *	};
+ * };
+ */
+
+/* ---------------- pinctrl ---------------- */
+
+&pio {
+	panel_pins: panel-pins {
+		pins-reset {
+			pinmux = <PINMUX_GPIO44__FUNC_GPIO44>;
+			output-low;
+		};
+	};
+};
+
+/*
+ * 看门狗：内核 mtk_wdt 驱动没有 mt6785 的 compatible，不绑定就没人喂狗，
+ * 开机几十秒后 preloader 开的看门狗会把整机复位（表现就是 logo 循环）。
+ * 用同一代 TOPRGU 的 mt8183 作为 fallback；注意不要再从用户态写 0x10007000，
+ * 那会在 MT6785 上直接把 SoC 打回复位。
+ */
+&watchdog {
+	compatible = "mediatek,mt6785-wdt", "mediatek,mt8183-wdt";
+	status = "okay";
+};

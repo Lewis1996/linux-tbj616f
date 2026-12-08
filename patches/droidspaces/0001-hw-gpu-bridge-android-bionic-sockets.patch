@@ -1,0 +1,95 @@
+diff --git a/src/hw/gpu.c b/src/hw/gpu.c
+index 9019817..a9fded3 100755
+--- a/src/hw/gpu.c
++++ b/src/hw/gpu.c
+@@ -288,6 +288,82 @@ static void do_mirror_gpu_dir(const char *host_dir, const char *prefix,
+   closedir(dir);
+ }
+ 
++/*
++ * mirror_android_sockets()
++ *
++ * Bind-mount Android's property/logd sockets into the container /dev.
++ *
++ * libhybris loads the host's Android EGL/GLES libraries (libGLES_mali.so et
++ * al).  Those libraries link against bionic libc, whose __system_property_*
++ * client connects to /dev/socket/property_service during static init.  When
++ * that socket is absent the client spins in futex wait forever, hanging any
++ * process that dlopen()s an Android graphics library.  The same applies to
++ * /dev/socket/logdw for bionic's logging.
++ *
++ * Unlike GPU character devices these are Unix sockets: mknod() cannot copy
++ * them, so reuse ds_bind_mount_socket() (already used for X11/anland).  A bind
++ * mount is namespace-local and therefore safe even when /dev is the shared
++ * devtmpfs singleton (staging != NULL).
++ */
++static void mirror_android_sockets(const char *dev_path) {
++  if (!is_android())
++    return;
++
++  static const char *const sockets[] = {
++      "/dev/socket/property_service",
++      "/dev/socket/logdw",
++      "/dev/socket/logdr",
++      "/dev/socket/logd",
++      NULL,
++  };
++
++  char sock_dir[PATH_MAX];
++  snprintf(sock_dir, sizeof(sock_dir), "%s/socket", dev_path);
++  if (mkdir_p(sock_dir, 0755) < 0 && errno != EEXIST) {
++    ds_warn("[GPU] mkdir %s: %s", sock_dir, strerror(errno));
++    return;
++  }
++  chmod(sock_dir, 0755);
++
++  for (int i = 0; sockets[i] != NULL; i++) {
++    struct stat st;
++    if (stat(sockets[i], &st) != 0 || !S_ISSOCK(st.st_mode)) {
++      ds_warn("[GPU] Android socket %s not found, skipping", sockets[i]);
++      continue;
++    }
++
++    const char *leaf = strrchr(sockets[i], '/');
++    leaf = leaf ? leaf + 1 : sockets[i];
++
++    char dst[PATH_MAX];
++    snprintf(dst, sizeof(dst), "%s/socket/%s", dev_path, leaf);
++
++    if (ds_bind_mount_socket(sockets[i], dst, st.st_uid, "GPU-socket") == 0)
++      ds_log("[GPU] Bridged Android socket: %s -> %s", sockets[i], dst);
++  }
++
++  /* /dev/__properties__ is bionic's shared property area: a read-only
++   * directory of mmap'ed 128K contexts (one per SELinux property context).
++   * Android EGL/GLES libraries read ro.hardware.egl, ro.opengles.version etc.
++   * through it during init.  Without it bionic's property client busy-loops
++   * in prctl(PR_GET_DUMPABLE) forever after the socket connect succeeds. */
++  static const char *prop_dir = "/dev/__properties__";
++  struct stat pst;
++  if (stat(prop_dir, &pst) == 0 && S_ISDIR(pst.st_mode)) {
++    char pdst[PATH_MAX];
++    snprintf(pdst, sizeof(pdst), "%s/__properties__", dev_path);
++    if (mkdir_p(pdst, 0555) < 0 && errno != EEXIST) {
++      ds_warn("[GPU] mkdir %s: %s", pdst, strerror(errno));
++    } else if (mount(prop_dir, pdst, NULL, MS_BIND | MS_RDONLY, NULL) == 0) {
++      ds_log("[GPU] Bridged Android property area: %s -> %s", prop_dir, pdst);
++    } else {
++      ds_warn("[GPU] failed to bind-mount %s: %s", prop_dir, strerror(errno));
++    }
++  } else {
++    ds_warn("[GPU] Android property area %s not found, skipping", prop_dir);
++  }
++}
++
+ /*
+  * mirror_gpu_nodes()
+  *
+@@ -304,4 +380,7 @@ void mirror_gpu_nodes(const char *dev_path, const char *staging) {
+ 
+   for (int i = 0; gpu_static_devices[i] != NULL; i++)
+     mirror_gpu_node(gpu_static_devices[i], dev_path, staging);
++
++  /* Android bionic sockets needed by libhybris (libGLES_mali etc.) */
++  mirror_android_sockets(dev_path);
+ }

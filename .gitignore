@@ -1,0 +1,41 @@
+# Build products
+*.o
+*.a
+*.ko
+!images/*.ko
+*.mod
+*.mod.c
+*.symvers
+*.order
+Module.symvers
+modules.order
+.tmp_versions/
+*.dtb
+
+# Local state / secrets
+id_*
+authorized_keys
+*.pem
+*.key
+*.log
+*.bak
+*.bak-*
+.bak-pre-*
+
+# Rootfs and vendor blobs (never commit)
+*.img
+!images/*.img
+*.img.gz
+payload.bin
+super.img
+userdata.img
+nvram*
+firmware/*.bin
+firmware/*.cfg
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+__pycache__/

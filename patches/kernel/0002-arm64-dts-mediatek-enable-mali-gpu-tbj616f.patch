@@ -1,0 +1,29 @@
+--- arch/arm64/boot/dts/mediatek/mt6785-lenovo-tbj616f-debug.dts.bak-pre-gpu-enable	2026-10-30 23:40:57.417892215 +0800
++++ arch/arm64/boot/dts/mediatek/mt6785-lenovo-tbj616f-debug.dts	2026-12-07 18:56:06.079351051 +0800
+@@ -251,7 +251,24 @@
+ &ufsphy { status = "disabled"; };
+ &dsi0   { status = "disabled"; };
+ &mipi_tx0 { status = "disabled"; };
+-&gpu    { status = "disabled"; };
+-&mfg    { status = "disabled"; };
++/*
++ * GPU: Mali-G76 MC4 via panfrost (CONFIG_DRM_PANFROST=y is set).
++ * Enabling this exposes a real /dev/dri/renderD128, which lets Mesa do
++ * hardware rendering in userspace (kwin compositing, GLX/EGL clients)
++ * instead of falling back to llvmpipe. Needs mfg/mfg_async power domains
++ * and the vgpu/vpu regulators, same as mt6785-xiaomi-begonia.
++ */
++&mfg_async {
++	domain-supply = <&mt6359_vgpu11_buck_reg>;
++};
++
++&mfg {
++	domain-supply = <&mt6359_vpu_buck_reg>;
++};
++
++&gpu {
++	mali-supply = <&mt6359_vgpu11_buck_reg>;
++	status = "okay";
++};
+ &mmc0   { status = "disabled"; };
+ &mmc1   { status = "disabled"; };

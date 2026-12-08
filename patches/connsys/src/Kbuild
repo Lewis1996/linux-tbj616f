@@ -1,0 +1,204 @@
+# Vendor source root (used only by a few relative includes during the port).
+# Set this to your own unpacked MediaTek 4.14 vendor source tree, or leave the
+# default relative path if building in the original layout.
+V ?= ../../../../vendor-4.14/drivers/misc/mediatek
+obj-m += tbj_conn.o
+
+# --- 平台层（原厂 CONNSYS 上电） ---
+tbj_conn-y += common_main/platform/mt6785.o
+tbj_conn-y += common_main/platform/mtk_wcn_consys_hw.o
+tbj_conn-y += common_main/platform/mtk_wcn_cmb_hw.o
+# --- OSAL ---
+tbj_conn-y += common_main/linux/osal.o
+# --- STP / WMT 核心栈 ---
+tbj_conn-y += common_main/core/stp_core.o
+tbj_conn-y += common_main/core/stp_exp.o
+tbj_conn-y += common_main/core/psm_core.o
+tbj_conn-y += common_main/core/btm_core.o
+tbj_conn-y += common_main/core/wmt_core.o
+tbj_conn-y += common_main/core/wmt_ctrl.o
+tbj_conn-y += common_main/core/wmt_ic_soc.o
+tbj_conn-y += common_main/core/wmt_lib.o
+tbj_conn-y += common_main/core/wmt_func.o
+tbj_conn-y += common_main/core/wmt_conf.o
+tbj_conn-y += common_main/core/wmt_exp.o
+# --- HIF 衔接 ---
+tbj_conn-y += common_main/linux/stp_btif.o
+tbj_conn-y += common_main/linux/wmt_dev.o
+# --- WMT 平台抽象 / 调试 / proc / 老芯片表（102 个符号的真实实现） ---
+tbj_conn-y += common_main/platform/wmt_plat_alps.o
+tbj_conn-y += common_main/platform/mt6785_dbg.o
+tbj_conn-y += common_main/platform/mtk_wcn_dump_util.o
+tbj_conn-y += common_main/linux/stp_dbg.o
+tbj_conn-y += common_main/linux/wmt_dbg.o
+tbj_conn-y += common_main/linux/wmt_proc_dbg.o
+tbj_conn-y += common_main/linux/wmt_user_proc.o
+tbj_conn-y += common_main/linux/bgw_desense.o
+tbj_conn-y += common_main/linux/fw_log_wmt.o
+tbj_conn-y += common_main/linux/hif_sdio.o
+tbj_conn-y += common_main/linux/stp_sdio.o
+tbj_conn-y += common_main/linux/stp_uart.o
+tbj_conn-y += common_main/core/wmt_ic_6620.o
+tbj_conn-y += common_main/core/wmt_ic_6628.o
+tbj_conn-y += common_main/core/wmt_ic_6630.o
+tbj_conn-y += common_main/core/wmt_ic_6632.o
+tbj_conn-y += common_detect/mtk_wcn_stub_alps.o
+tbj_conn-y += common_detect/wmt_gpio.o
+tbj_conn-y += common_main/linux/stp_dbg_combo.o
+tbj_conn-y += common_main/linux/stp_dbg_soc.o
+# --- 5.10 BTIF 硬件驱动 ---
+tbj_conn-y += btif510/mtk_btif.o
+tbj_conn-y += btif510/mtk_btif_exp.o
+tbj_conn-y += btif510/btif_plat.o
+tbj_conn-y += btif510/btif_dma_plat.o
+# --- shim ---
+tbj_conn-y += shim/port_stubs.o
+tbj_conn-y += shim/gen_stubs.o
+tbj_conn-y += tbj_plat_init.o
+tbj_conn-y += tbj_init.o
+
+ccflags-y += -DCONSYS_PMIC_CTRL_ENABLE=0
+ccflags-y += -DCONFIG_MTK_CONNSYS_DEDICATED_LOG_PATH=0
+ccflags-y += -include $(src)/shim/port_pre.h
+# 5.10 BTIF 头必须排在 4.14 kernel 的 btif/common/inc 之前，否则 mtk_btif.h 会拿错版本
+ccflags-y += -I$(src)/btif510/inc -I$(src)/btif510/plat_inc
+ccflags-y += -I$(src)/common_main/linux/include
+ccflags-y += -I$(src)/common_main/linux/pri/include
+ccflags-y += -I$(src)/common_main/platform/include
+ccflags-y += -I$(src)/common_main/core/include
+ccflags-y += -I$(src)/common_main/include
+ccflags-y += -I$(src)/shim -I$(src)/common_detect -I$(src)/common_detect/include
+ccflags-y += -I$(src)
+ccflags-y += -I$(src)/debug_utility
+ccflags-y += -I$(src)/conninfra_debug_utility
+ccflags-y += -I$(src)/conninfra_debug_utility/include
+ccflags-y += -I$(V)/include
+ccflags-y += -I$(V)/include/mt-plat
+ccflags-y += -I$(V)/include/mt-plat/mt6785/include
+ccflags-y += -I$(V)/base/power/include
+ccflags-y += -I$(V)/base/power/include/clkbuf_v1
+ccflags-y += -I$(V)/btif/common/inc
+ccflags-y += -I$(V)/connectivity/common
+ccflags-y += -I$(V)/eccci
+ccflags-y += -I$(V)/eccci/mt6785
+ccflags-y += -I$(V)/emi/submodule
+ccflags-y += -I$(V)/emi/mt6785
+ccflags-y += -I$(V)/pmic/include/mt6359
+ccflags-y += -I$(src)/btif510/inc -I$(src)/btif510/plat_inc
+ccflags-y += -DCONFIG_MTK_WCN_ARM64=1
+ccflags-y += -DWMT_PLAT_ALPS=1
+ccflags-y += -DCONSYS_PMIC_CTRL_6635=0
+ccflags-y += -DMTK_WCN_WMT_STP_EXP_SYMBOL_ABSTRACT
+ccflags-y += -DWMT_SDIO_MODE=1
+ccflags-y += -DWMT_CREATE_NODE_DYNAMIC=1
+ccflags-y += -DWMT_UART_RX_MODE_WORK=0
+ccflags-y += -DWMT_DEVAPC_DBG_SUPPORT=0
+ccflags-y += -DWMT_DBG_SUPPORT=1
+ccflags-y += -DWMT_IDC_SUPPORT=0
+ccflags-y += -Wno-unused-variable -Wno-unused-function
+ccflags-y += -Wno-unused-but-set-variable -Wno-missing-prototypes
+ccflags-y += -Wno-strict-prototypes -Wno-incompatible-pointer-types
+
+# ===== WLAN gen3 (MT6631) =====
+obj-m += wlan_drv_gen3.o
+
+wlan_drv_gen3-y += wlan/gen3/common/dump.o
+wlan_drv_gen3-y += wlan/gen3/common/wlan_lib.o
+wlan_drv_gen3-y += wlan/gen3/common/wlan_oid.o
+wlan_drv_gen3-y += wlan/gen3/common/wlan_bow.o
+wlan_drv_gen3-y += wlan/gen3/common/debug.o
+wlan_drv_gen3-y += wlan/gen3/common/wlan_p2p.o
+wlan_drv_gen3-y += wlan/gen3/common/fwcfg.o
+wlan_drv_gen3-y += wlan/gen3/nic/nic.o
+wlan_drv_gen3-y += wlan/gen3/nic/nic_tx.o
+wlan_drv_gen3-y += wlan/gen3/nic/nic_rx.o
+wlan_drv_gen3-y += wlan/gen3/nic/nic_pwr_mgt.o
+wlan_drv_gen3-y += wlan/gen3/nic/nic_rate.o
+wlan_drv_gen3-y += wlan/gen3/nic/cmd_buf.o
+wlan_drv_gen3-y += wlan/gen3/nic/que_mgt.o
+wlan_drv_gen3-y += wlan/gen3/nic/nic_cmd_event.o
+wlan_drv_gen3-y += wlan/gen3/nic/p2p_nic.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/gl_init.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/gl_kal.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/gl_bow.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/gl_wext.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/gl_wext_priv.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/gl_ate_agent.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/gl_qa_agent.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/gl_hook_api.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/gl_proc.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/gl_rst.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/gl_cfg80211.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/gl_vendor.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/platform.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/gl_p2p.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/gl_p2p_cfg80211.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/gl_p2p_init.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/gl_p2p_kal.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/ais_fsm.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/aaa_fsm.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/assoc.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/auth.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/bss.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/cnm.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/cnm_timer.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/cnm_mem.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/hem_mbox.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/mib.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/privacy.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/rate.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/rlm.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/rlm_domain.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/rlm_obss.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/rlm_protection.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/rsn.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/saa_fsm.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/scan.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/scan_fsm.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/swcr.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/roaming_fsm.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/tkip_mic.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/hs20.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/tdls.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/wnm.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/qosmap.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/wmm.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/stats.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/p2p_dev_fsm.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/p2p_dev_state.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/p2p_role_fsm.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/p2p_role_state.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/p2p_func.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/p2p_scan.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/p2p_ie.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/p2p_rlm.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/p2p_assoc.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/p2p_bss.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/p2p_rlm_obss.o
+wlan_drv_gen3-y += wlan/gen3/mgmt/wapi.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/hif/ahb_sdioLike/arm.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/hif/ahb_sdioLike/ahb.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/hif/ahb_sdioLike/sdio_bus_driver.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/hif/ahb_sdioLike/ahb_cqdma.o
+wlan_drv_gen3-y += wlan/gen3/os/linux/plat/mt6771/plat_priv.o
+
+# --- wlan gen3: MT6631 配置 ---
+ccflags-y += -DLINUX -DMT6631
+ccflags-y += -DCFG_SUPPORT_DEBUG_FS=0 -DWLAN_INCLUDE_PROC
+ccflags-y += -DCFG_SUPPORT_AGPS_ASSIST=1 -DCFG_SUPPORT_TSF_USING_BOOTTIME=1
+ccflags-y += -DARP_MONITER_ENABLE=1
+ccflags-y += -DCFG_SUPPORT_AEE=0 -DBUILD_QA_DBG=0
+ccflags-y += -DCFG_SUPPORT_PASSPOINT=0 -DCFG_HS20_DEBUG=0 -DCFG_ENABLE_GTK_FRAME_FILTER=0
+ccflags-y += -DCFG_MET_PACKET_TRACE_SUPPORT=0
+ccflags-y += -DMTK_WCN_WMT_STP_EXP_SYMBOL_ABSTRACT
+ccflags-y += -DFW_CFG_SUPPORT -DENABLED_IN_ENGUSERDEBUG
+
+# --- wlan gen3: 头文件路径 ---
+ccflags-y += -I$(src)/wlan/gen3/include -I$(src)/wlan/gen3/include/nic -I$(src)/wlan/gen3/include/mgmt
+ccflags-y += -I$(src)/wlan/gen3/os/linux/include -I$(src)/wlan/gen3/os
+ccflags-y += -I$(src)/wlan/gen3/os/linux/hif/ahb_sdioLike/include
+ccflags-y += -I$(src)
+ccflags-y += -I$(V)/include -I$(V)/include/mt-plat -I$(V)/include/mt-plat/mt6785/include
+ccflags-y += -I$(V)/base/power/include -I$(V)/base/power/include/clkbuf_v1
+# TBJ: 主线内核无 Android wakelock，走空实现
+ccflags-y += -DCFG_ENABLE_WAKE_LOCK=0
